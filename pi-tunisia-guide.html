@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pi Tunisia Guide | مرشد تونس الذكي</title>
+    <script src="https://sdk.minepi.com/pi-sdk.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cairo:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --pi-purple: #4a148c;
+            --pi-purple-light: #7b1fa2;
+            --pi-gold: #f9a825;
+            --pi-gold-light: #ffd54f;
+            --sand: #f5e6c8;
+            --sea: #0277bd;
+            --sea-light: #4fc3f7;
+            --white: #ffffff;
+            --dark: #1a1a2e;
+            --gray: #757575;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: 'Cairo', sans-serif;
+            background: #f0f4f8;
+            overflow-x: hidden;
+            color: var(--dark);
+        }
+
+        /* HEADER */
+        header {
+            background: linear-gradient(135deg, var(--pi-purple) 0%, var(--pi-purple-light) 50%, var(--sea) 100%);
+            color: white;
+            padding: 18px 15px 60px;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+        header::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle, rgba(255,255,255,0.05) 0%, transparent 60%);
+            animation: shimmer 6s ease-in-out infinite;
+        }
+        @keyframes shimmer {
+            0%, 100% { transform: translate(0, 0); }
+            50% { transform: translate(10%, 5%); }
+        }
+        header h1 {
+            font-family: 'Amiri', serif;
+            font-size: 1.6rem;
+            letter-spacing: 1px;
+            position: relative;
+            z-index: 1;
+        }
+        header p {
+            font-size: 0.8rem;
+            opacity: 0.85;
+            margin-top: 4px;
+            position: relative;
+            z-index: 1;
+        }
+
+        /* MAP */
+        #map {
+            height: 280px;
+            width: 100%;
+            border-bottom: 3px solid var(--pi-gold);
+        }
+
+        /* USER CARD */
+        .user-card {
+            background: white;
+            margin: -45px 15px 0;
+            border-radius: 18px;
+            padding: 15px;
+            box-shadow: 0 8px 30px rgba(0,0,0,0.12);
+            position: relative;
+            z-index: 100;
+            text-align: center;
+        }
+        #status-text { font-size: 0.85rem; color: var(--gray); }
+        .login-btn {
+            background: linear-gradient(135deg, var(--pi-purple), var(--pi-purple-light));
+            color: white;
+            border: none;
+            padding: 10px 25px;
+            border-radius: 25px;
+            font-weight: 700;
+            cursor: pointer;
+            font-family: 'Cairo', sans-serif;
+            font-size: 0.9rem;
+            margin-top: 8px;
+            box-shadow: 0 4px 15px rgba(74, 20, 140, 0.3);
+            transition: transform 0.2s;
+        }
+        .login-btn:active { transform: scale(0.97); }
+        #username-display {
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: var(--pi-purple);
+        }
+        .pro-badge {
+            background: linear-gradient(135deg, var(--pi-gold), var(--pi-gold-light));
+            color: #333;
+            padding: 3px 12px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            display: inline-block;
+            margin-top: 5px;
+        }
+
+        /* CATEGORY TABS */
+        .tabs {
+            display: flex;
+            gap: 8px;
+            padding: 20px 15px 10px;
+            overflow-x: auto;
+            scrollbar-width: none;
+        }
+        .tabs::-webkit-scrollbar { display: none; }
+        .tab {
+            background: white;
+            border: 2px solid #e0e0e0;
+            padding: 8px 18px;
+            border-radius: 25px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            white-space: nowrap;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-family: 'Cairo', sans-serif;
+            color: var(--gray);
+        }
+        .tab.active {
+            background: var(--pi-purple);
+            color: white;
+            border-color: var(--pi-purple);
+            box-shadow: 0 4px 12px rgba(74,20,140,0.25);
+        }
+
+        /* PLACES LIST */
+        .section-title {
+            font-family: 'Amiri', serif;
+            font-size: 1.2rem;
+            font-weight: 700;
+            padding: 5px 15px 10px;
+            color: var(--dark);
+            border-right: 4px solid var(--pi-gold);
+            margin: 5px 15px;
+        }
+
+        .poi-grid {
+            padding: 0 15px 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .poi-card {
+            background: white;
+            border-radius: 16px;
+            overflow: hidden;
+            box-shadow: 0 3px 15px rgba(0,0,0,0.08);
+            display: flex;
+            align-items: stretch;
+            transition: transform 0.2s, box-shadow 0.2s;
+            animation: fadeUp 0.4s ease both;
+        }
+        .poi-card:active { transform: scale(0.98); }
+
+        @keyframes fadeUp {
+            from { opacity: 0; transform: translateY(15px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .poi-color-bar {
+            width: 6px;
+            flex-shrink: 0;
+        }
+        .poi-body {
+            padding: 13px 12px;
+            flex: 1;
+        }
+        .poi-header {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 4px;
+        }
+        .poi-icon { font-size: 1.2rem; }
+        .poi-name {
+            font-weight: 700;
+            font-size: 0.95rem;
+            color: var(--dark);
+        }
+        .poi-region {
+            font-size: 0.75rem;
+            color: var(--gray);
+            margin-bottom: 3px;
+        }
+        .poi-info {
+            font-size: 0.8rem;
+            color: #555;
+            line-height: 1.4;
+        }
+        .poi-tags {
+            display: flex;
+            gap: 5px;
+            flex-wrap: wrap;
+            margin-top: 7px;
+        }
+        .poi-tag {
+            background: #f0f0f0;
+            padding: 2px 9px;
+            border-radius: 10px;
+            font-size: 0.7rem;
+            color: #666;
+        }
+        .poi-actions {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            padding: 10px 12px 10px 5px;
+            gap: 6px;
+        }
+        .btn-fly {
+            background: var(--pi-gold);
+            color: #333;
+            border: none;
+            padding: 7px 14px;
+            border-radius: 20px;
+            font-size: 0.78rem;
+            font-weight: 700;
+            cursor: pointer;
+            font-family: 'Cairo', sans-serif;
+            white-space: nowrap;
+        }
+        .btn-info {
+            background: #f5f5f5;
+            color: #555;
+            border: none;
+            padding: 7px 14px;
+            border-radius: 20px;
+            font-size: 0.78rem;
+            font-weight: 600;
+            cursor: pointer;
+            font-family: 'Cairo', sans-serif;
+            white-space: nowrap;
+        }
+
+        /* STATS BAR */
+        .stats-bar {
+            display: flex;
+            gap: 10px;
+            padding: 15px;
+            margin-bottom: 5px;
+        }
+        .stat-chip {
+            flex: 1;
+            background: white;
+            border-radius: 12px;
+            padding: 12px 8px;
+            text-align: center;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.06);
+        }
+        .stat-num {
+            font-size: 1.3rem;
+            font-weight: 700;
+            color: var(--pi-purple);
+        }
+        .stat-label {
+            font-size: 0.7rem;
+            color: var(--gray);
+            margin-top: 2px;
+        }
+
+        /* FOOTER */
+        footer {
+            background: var(--dark);
+            color: rgba(255,255,255,0.6);
+            text-align: center;
+            padding: 18px;
+            font-size: 0.8rem;
+            margin-top: 20px;
+        }
+        footer span { color: var(--pi-gold); }
+
+        /* MODAL */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.6);
+            z-index: 1000;
+            justify-content: center;
+            align-items: flex-end;
+        }
+        .modal-overlay.open { display: flex; }
+        .modal {
+            background: white;
+            border-radius: 24px 24px 0 0;
+            padding: 25px 20px 35px;
+            width: 100%;
+            max-width: 500px;
+            animation: slideUp 0.3s ease;
+        }
+        @keyframes slideUp {
+            from { transform: translateY(100%); }
+            to { transform: translateY(0); }
+        }
+        .modal-title {
+            font-family: 'Amiri', serif;
+            font-size: 1.3rem;
+            font-weight: 700;
+            margin-bottom: 10px;
+        }
+        .modal-close {
+            float: left;
+            background: #f0f0f0;
+            border: none;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            font-size: 1rem;
+            cursor: pointer;
+            line-height: 32px;
+        }
+        .modal-info { font-size: 0.9rem; color: #444; line-height: 1.7; }
+        .modal-map-btn {
+            background: linear-gradient(135deg, var(--sea), var(--sea-light));
+            color: white;
+            border: none;
+            padding: 12px;
+            border-radius: 12px;
+            width: 100%;
+            font-size: 0.95rem;
+            font-weight: 700;
+            margin-top: 15px;
+            cursor: pointer;
+            font-family: 'Cairo', sans-serif;
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>🌙 مرشد تونس الذكي</h1>
+    <p>Pi Network · السياحة والسفر في تونس</p>
+</header>
+
+<div id="map"></div>
+
+<div class="app-container">
+    <div class="user-card">
+        <div id="auth-ui">
+            <p id="status-text">⏳ جاري الاتصال بـ Pi Network...</p>
+            <button class="login-btn" id="login-btn" style="display:none;" onclick="handleAuth()">🔑 تسجيل الدخول بـ Pi</button>
+        </div>
+        <div id="user-info" style="display:none;">
+            <div id="username-display">مرحباً</div>
+            <div class="pro-badge">✨ النسخة الاحترافية</div>
+        </div>
+    </div>
+
+    <div class="stats-bar">
+        <div class="stat-chip">
+            <div class="stat-num">24</div>
+            <div class="stat-label">معلم سياحي</div>
+        </div>
+        <div class="stat-chip">
+            <div class="stat-num">8</div>
+            <div class="stat-label">شاطئ</div>
+        </div>
+        <div class="stat-chip">
+            <div class="stat-num">10</div>
+            <div class="stat-label">نزل وفندق</div>
+        </div>
+        <div class="stat-chip">
+            <div class="stat-num">6</div>
+            <div class="stat-label">منطقة</div>
+        </div>
+    </div>
+
+    <div class="tabs">
+        <div class="tab active" onclick="filterPlaces('all', this)">🗺️ الكل</div>
+        <div class="tab" onclick="filterPlaces('landmark', this)">🏛️ معالم</div>
+        <div class="tab" onclick="filterPlaces('beach', this)">🏖️ شواطئ</div>
+        <div class="tab" onclick="filterPlaces('hotel', this)">🏨 نزل وفنادق</div>
+        <div class="tab" onclick="filterPlaces('region', this)">🌍 مناطق</div>
+    </div>
+
+    <div class="section-title" id="section-title">جميع المواقع</div>
+    <div class="poi-grid" id="places"></div>
+</div>
+
+<!-- Modal -->
+<div class="modal-overlay" id="modal" onclick="closeModal(event)">
+    <div class="modal">
+        <button class="modal-close" onclick="document.getElementById('modal').classList.remove('open')">✕</button>
+        <div class="modal-title" id="modal-title"></div>
+        <div class="modal-info" id="modal-body"></div>
+        <button class="modal-map-btn" id="modal-map-btn">📍 عرض على الخريطة</button>
+    </div>
+</div>
+
+<footer>
+    <p>صُنع بـ ❤️ لتونس · <span>Pi Network</span> · 2025</p>
+</footer>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+    let map, currentCategory = 'all';
+
+    const places = [
+        // ===== LANDMARKS =====
+        { id:1, type:'landmark', icon:'🕌', name:'جامع الزيتونة', region:'تونس العاصمة', lat:36.7975, lng:10.1711, info:'أقدم جامع في تونس، قلب المدينة العتيقة وتحفة معمارية إسلامية.', tags:['تاريخ','إسلامي','تراث'], color:'#9c27b0', details:'بُني عام 698م، ويُعدّ من أعرق الجوامع في العالم الإسلامي. المدينة العتيقة المحيطة به مصنّفة تراثاً عالمياً لليونسكو.' },
+        { id:2, type:'landmark', icon:'🏟️', name:'مدرج الجم', region:'المهدية', lat:35.2964, lng:10.7065, info:'أحد أضخم المدرجات الرومانية في العالم، يتسع لـ 35,000 شخص.', tags:['روماني','تاريخ','يونسكو'], color:'#ff5722', details:'شُيّد في القرن الثالث الميلادي، ومصنّف ضمن مواقع التراث العالمي لليونسكو منذ 1979.' },
+        { id:3, type:'landmark', icon:'🏰', name:'قرطاج', region:'تونس العاصمة', lat:36.8525, lng:10.3234, info:'عاصمة الإمبراطورية القرطاجية العريقة، موقع أثري استثنائي.', tags:['قرطاجي','آثار','يونسكو'], color:'#ff5722', details:'أسّستها الملكة عليسة حوالي 814 ق.م. تضمّ آثار المسارح والحمّامات الرومانية والمعبد.' },
+        { id:4, type:'landmark', icon:'🌊', name:'سيدي بو سعيد', region:'تونس العاصمة', lat:36.8702, lng:10.3394, info:'قرية البيت الأزرق والأبيض، من أجمل القرى في البحر الأبيض المتوسط.', tags:['فن','معمار','سياحة'], color:'#0288d1', details:'شهيرة بمبانيها البيضاء وأبوابها الزرقاء الفيروزية. كانت ملجأً لفنانين وكتّاب من مختلف أنحاء العالم.' },
+        { id:5, type:'landmark', icon:'🏜️', name:'مدينة دوز', region:'قبلي', lat:33.4531, lng:9.0240, info:'بوابة الصحراء التونسية، انطلق منها في رحلة إلى بحر الرمال الكبير.', tags:['صحراء','مغامرة','تجربة'], color:'#ff8f00', details:'مركز السياحة الصحراوية في تونس. تُقام فيها مهرجانات الصحراء الدولية، وتنطلق منها رحلات الجمال والدراجات.' },
+        { id:6, type:'landmark', icon:'🦩', name:'بحيرة إشكل', region:'باجة', lat:37.1667, lng:9.6667, info:'محمية طبيعية دولية وموطن آلاف الطيور المهاجرة كالفلامنغو.', tags:['طبيعة','طيور','يونسكو'], color:'#388e3c', details:'محمية طبيعية مصنّفة لدى اليونسكو. تستضيف أكثر من 180 نوعاً من الطيور خلال فصل الشتاء.' },
+
+        // ===== BEACHES =====
+        { id:7, type:'beach', icon:'🏖️', name:'شاطئ الحمامات', region:'نابل', lat:36.3975, lng:10.5681, info:'أشهر شواطئ تونس، رمال بيضاء ومياه فيروزية صافية.', tags:['سباحة','عائلي','فنادق'], color:'#0277bd', details:'يمتدّ الشاطئ على أكثر من 12 كم من الرمال الذهبية. منتجع سياحي عالمي يعج بالفنادق الفاخرة.' },
+        { id:8, type:'beach', icon:'🏝️', name:'جزيرة جربة', region:'مدنين', lat:33.8075, lng:10.8451, info:'جنة البحر المتوسط، تضمّ شواطئ بكراً وتاريخاً عريقاً.', tags:['جزيرة','تاريخ','سباحة'], color:'#0277bd', details:'أكبر جزيرة في شمال أفريقيا، تتميّز بطراز معماري خاص وشواطئها الشهيرة كشاطئ سيدي محرز.' },
+        { id:9, type:'beach', icon:'🌅', name:'شاطئ الشعب', region:'تونس العاصمة', lat:36.8833, lng:10.2833, info:'شاطئ شعبي محبّب للعائلات والشباب بالقرب من العاصمة.', tags:['شعبي','قريب','عائلي'], color:'#0288d1', details:'من أقرب الشواطئ إلى تونس العاصمة، مناسب للنزهات اليومية والسباحة.' },
+        { id:10, type:'beach', icon:'🤿', name:'شاطئ طبرقة', region:'جندوبة', lat:36.9547, lng:8.7568, info:'شاطئ صخري رائع محاط بالغابات، مثالي للغوص وصيد الأسماك.', tags:['غوص','طبيعة','مرجان'], color:'#006064', details:'يشتهر بشعابه المرجانية وكثبانه الصخرية الفريدة. يُقام فيه مهرجان دولي للموسيقى والجاز سنوياً.' },
+        { id:11, type:'beach', icon:'🏄', name:'شاطئ سوسة', region:'سوسة', lat:35.8333, lng:10.6333, info:'شاطئ ذهبي في قلب الساحل السياحي مع مرافق متكاملة.', tags:['رياضة','ترفيه','فنادق'], color:'#0277bd', details:'يمتد على طول الساحل السياحي بسوسة، غني بالأنشطة المائية كالتزلّج والقوارب.' },
+        { id:12, type:'beach', icon:'🌊', name:'شاطئ المنستير', region:'المنستير', lat:35.7833, lng:10.9333, info:'شاطئ هادئ بمياه دافئة ومناخ معتدل طوال العام.', tags:['هادئ','دافئ','عائلي'], color:'#01579b', details:'يقع بالقرب من مطار المنستير الدولي. يشتهر بهدوئه ومياهه الدافئة المناسبة للسباحة.' },
+        { id:13, type:'beach', icon:'🐚', name:'شاطئ قرمبالية', region:'نابل', lat:36.6833, lng:10.5667, info:'شاطئ بكر بعيد عن الازدحام، مثالي للاسترخاء والتأمّل.', tags:['بكر','هادئ','طبيعة'], color:'#0288d1', details:'واحد من أجمل الشواطئ الطبيعية في شبه جزيرة الوطن القبلي، بعيد عن ضجيج المدن.' },
+        { id:14, type:'beach', icon:'🦀', name:'شاطئ زارزيس', region:'مدنين', lat:33.5042, lng:11.1122, info:'شاطئ جنوبي بمياه دافئة جداً طوال العام.', tags:['جنوب','دافئ','صيد'], color:'#0277bd', details:'يشتهر بإنتاج الأخطبوط وصناعة الإسفنج. مياهه دافئة ورائقة تجذب السيّاح الأوروبيين.' },
+
+        // ===== HOTELS =====
+        { id:15, type:'hotel', icon:'🏨', name:'فندق البحيرة', region:'تونس العاصمة', lat:36.8300, lng:10.2200, info:'فندق فاخر 5 نجوم على ضفاف بحيرة تونس، تجربة راقية.', tags:['فاخر','5 نجوم','بحيرة'], color:'#c62828', details:'يطلّ على بحيرة تونس الشمالية، يوفر غرفاً فاخرة ومطاعم راقية ومنتجعاً صحياً متكاملاً.' },
+        { id:16, type:'hotel', icon:'🌴', name:'فندق الرياض بالحمامات', region:'نابل', lat:36.4100, lng:10.5900, info:'منتجع ساحلي رائع بحمام سباحة ومباشر على الشاطئ.', tags:['ساحلي','سباحة','4 نجوم'], color:'#c62828', details:'منتجع متكامل يضمّ حديقة شاسعة وحمّامات سباحة ومركز للتلاسو تيرابي على شاطئ الحمامات مباشرة.' },
+        { id:17, type:'hotel', icon:'🏝️', name:'فندق ميراج بجربة', region:'مدنين', lat:33.8700, lng:10.9200, info:'منتجع 5 نجوم على شاطئ جربة، إقامة لا تُنسى.', tags:['5 نجوم','جربة','بحر'], color:'#b71c1c', details:'واحد من أفخم منتجعات جربة، يوفر تجربة شاملة مع نشاطات مائية متنوعة وحفلات موسيقية.' },
+        { id:18, type:'hotel', icon:'🌺', name:'فندق بلامار بالسواحل', region:'سوسة', lat:35.8700, lng:10.5800, info:'فندق ترفيهي شامل للعائلات على الساحل السياحي.', tags:['عائلي','شامل','ترفيه'], color:'#c62828', details:'مثالي للعائلات، يضمّ برامج ترفيهية يومية، نوادي للأطفال، وإطلالات بديعة على البحر الأبيض المتوسط.' },
+        { id:19, type:'hotel', icon:'🏺', name:'دار السلطان بتونس', region:'تونس العاصمة', lat:36.7900, lng:10.1700, info:'رياض أثري فاخر وسط المدينة العتيقة، تجربة تراثية فريدة.', tags:['تراثي','أثري','ريد'], color:'#880e4f', details:'دار عربية تقليدية مرمّمة تحوّلت إلى فندق بوتيك راقٍ داخل أسوار المدينة العتيقة العريقة.' },
+        { id:20, type:'hotel', icon:'🌵', name:'فندق كمبنسكي بدوز', region:'قبلي', lat:33.4700, lng:9.0350, info:'منتجع صحراوي استثنائي بين الكثبان الرملية، تجربة فريدة.', tags:['صحراء','فاخر','5 نجوم'], color:'#bf360c', details:'موقع استثنائي على حافة الصحراء الكبرى، يوفر رحلات على الجمال وعروض غروب الشمس في الكثبان.' },
+        { id:21, type:'hotel', icon:'🌊', name:'أبو نواس بالمرسى', region:'تونس العاصمة', lat:36.9100, lng:10.3200, info:'فندق بوتيك عصري بإطلالة رائعة على البحر.', tags:['بوتيك','بحر','عصري'], color:'#c62828', details:'فندق صغير الحجم ذو طابع خاص يجمع بين الأصالة والحداثة، يطل مباشرة على البحر الأبيض المتوسط.' },
+
+        // ===== REGIONS =====
+        { id:22, type:'region', icon:'🌆', name:'تونس العاصمة', region:'الشمال', lat:36.8065, lng:10.1815, info:'قلب تونس النابض، مزيج رائع من الحداثة والتراث العريق.', tags:['عاصمة','تجارة','ثقافة'], color:'#1565c0', details:'تضمّ المدينة العتيقة المصنّفة يونسكو وأحياء حديثة نابضة بالحياة. مركز الحكومة والاقتصاد والثقافة.' },
+        { id:23, type:'region', icon:'🏖️', name:'الساحل التونسي', region:'سوسة/نابل', lat:36.0000, lng:10.6000, info:'وجهة سياحية بامتياز، شواطئ ذهبية وفنادق عالمية.', tags:['سياحة','شواطئ','فنادق'], color:'#0277bd', details:'يمتد من نابل جنوباً حتى سفاقس، يضمّ أكبر تركّز فندقي في تونس مع شواطئ مميزة.' },
+        { id:24, type:'region', icon:'🏔️', name:'شمال غرب تونس', region:'جندوبة/بنزرت', lat:37.0000, lng:9.2000, info:'طبيعة خلابة وغابات كثيفة وشلالات، كنز الطبيعة التونسية.', tags:['طبيعة','غابات','جبال'], color:'#2e7d32', details:'تضمّ أكثر المناطق خضرةً في تونس، بما فيها غابة عين درهم وشلالات الصحراء والحدائق الوطنية.' },
+    ];
+
+    function init() {
+        map = L.map('map').setView([34.0000, 9.5000], 6);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap'
+        }).addTo(map);
+
+        places.forEach(p => {
+            const marker = L.circleMarker([p.lat, p.lng], {
+                radius: p.type === 'region' ? 10 : 8,
+                fillColor: p.color,
+                color: 'white',
+                weight: 2,
+                opacity: 1,
+                fillOpacity: 0.85
+            }).addTo(map);
+            marker.bindPopup(`<b>${p.icon} ${p.name}</b><br><small>${p.region}</small>`);
+        });
+
+        renderPlaces('all');
+        initPi();
+    }
+
+    function renderPlaces(category) {
+        const container = document.getElementById('places');
+        container.innerHTML = '';
+        const titles = { all:'جميع المواقع', landmark:'المعالم السياحية', beach:'الشواطئ التونسية', hotel:'النزل والفنادق', region:'المناطق السياحية' };
+        document.getElementById('section-title').textContent = titles[category];
+
+        const filtered = category === 'all' ? places : places.filter(p => p.type === category);
+
+        filtered.forEach((p, i) => {
+            const div = document.createElement('div');
+            div.className = 'poi-card';
+            div.style.animationDelay = `${i * 0.06}s`;
+            div.innerHTML = `
+                <div class="poi-color-bar" style="background:${p.color}"></div>
+                <div class="poi-body">
+                    <div class="poi-header">
+                        <span class="poi-icon">${p.icon}</span>
+                        <span class="poi-name">${p.name}</span>
+                    </div>
+                    <div class="poi-region">📍 ${p.region}</div>
+                    <div class="poi-info">${p.info}</div>
+                    <div class="poi-tags">${p.tags.map(t => `<span class="poi-tag">${t}</span>`).join('')}</div>
+                </div>
+                <div class="poi-actions">
+                    <button class="btn-fly" onclick="flyTo(${p.lat},${p.lng})">🗺️ خريطة</button>
+                    <button class="btn-info" onclick="showModal(${p.id})">ℹ️ معلومات</button>
+                </div>
+            `;
+            container.appendChild(div);
+        });
+    }
+
+    function filterPlaces(category, el) {
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        el.classList.add('active');
+        currentCategory = category;
+        renderPlaces(category);
+    }
+
+    function flyTo(lat, lng) {
+        map.flyTo([lat, lng], 13, { duration: 1.5 });
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function showModal(id) {
+        const p = places.find(x => x.id === id);
+        document.getElementById('modal-title').textContent = `${p.icon} ${p.name}`;
+        document.getElementById('modal-body').innerHTML = `
+            <p><strong>📍 المنطقة:</strong> ${p.region}</p><br>
+            <p>${p.details}</p><br>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">${p.tags.map(t => `<span style="background:#f0f0f0;padding:3px 10px;border-radius:10px;font-size:0.8rem">${t}</span>`).join('')}</div>
+        `;
+        document.getElementById('modal-map-btn').onclick = () => {
+            flyTo(p.lat, p.lng);
+            document.getElementById('modal').classList.remove('open');
+        };
+        document.getElementById('modal').classList.add('open');
+    }
+
+    function closeModal(e) {
+        if (e.target.id === 'modal') document.getElementById('modal').classList.remove('open');
+    }
+
+    async function initPi() {
+        try {
+            Pi.init({ version: "2.0", sandbox: false });
+            document.getElementById('status-text').innerText = "جاهز لتسجيل الدخول بـ Pi";
+            document.getElementById('login-btn').style.display = "inline-block";
+            handleAuth();
+        } catch (e) {
+            document.getElementById('status-text').innerText = "⚠️ افتح التطبيق من متصفح Pi Browser";
+        }
+    }
+
+    async function handleAuth() {
+        try {
+            const auth = await Pi.authenticate(['username'], () => {});
+            document.getElementById('auth-ui').style.display = "none";
+            document.getElementById('user-info').style.display = "block";
+            document.getElementById('username-display').innerText = `👋 مرحباً، ${auth.user.username}`;
+            verifyOnBackend(auth.accessToken);
+        } catch (err) {
+            console.error(err);
+        }
+    }
+
+    async function verifyOnBackend(token) {
+        try {
+            await fetch('/api/verify', {
+                method: 'POST',
+                body: JSON.stringify({ accessToken: token }),
+                headers: { 'Content-Type': 'application/json' }
+            });
+        } catch (e) {}
+    }
+
+    window.onload = init;
+</script>
+</body>
+</html>
